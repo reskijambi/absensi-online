@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172554">
+  <title>Absensi Online - Admin</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    :root{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#172033;background:#f4f6fb}
+    *{box-sizing:border-box}body{margin:0}.wrap{max-width:1050px;margin:auto;padding:24px}
+    header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:22px}
+    h1{font-size:26px;margin:0}h2{font-size:18px;margin:0 0 14px}.muted{color:#667085;font-size:13px}
+    .card{background:white;border:1px solid #e5e9f2;border-radius:16px;padding:20px;margin:14px 0;box-shadow:0 4px 18px #1725540a}
+    .grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.stat{padding:16px;border-radius:12px;background:#f8fafc}
+    .stat b{display:block;font-size:27px;margin-top:5px}.row{display:flex;gap:10px;align-items:end;flex-wrap:wrap}
+    label{display:block;font-size:13px;font-weight:600;margin:0 0 6px}input,select,button{font:inherit}
+    input,select{width:100%;padding:11px 12px;border:1px solid #d0d5dd;border-radius:9px;background:white}
+    .field{flex:1;min-width:170px}button{border:0;border-radius:9px;padding:11px 15px;background:#1d4ed8;color:white;font-weight:650;cursor:pointer}
+    button.secondary{background:#e9eefb;color:#1e3a8a}button.danger{background:#fee2e2;color:#991b1b}
+    button:disabled{opacity:.55;cursor:not-allowed}.hidden{display:none!important}
+    .notice{padding:12px 14px;border-radius:10px;background:#eff6ff;color:#1e40af;font-size:14px;margin:12px 0}
+    .error{background:#fef2f2;color:#991b1b}.success{background:#ecfdf3;color:#166534}
+    table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #edf0f5}th{color:#667085;font-size:12px}
+    .table-wrap{overflow-x:auto}.pill{display:inline-block;padding:4px 9px;border-radius:20px;background:#eef2ff;color:#3730a3;font-size:12px}
+    .top-actions{display:flex;gap:8px;flex-wrap:wrap}.small{font-size:12px}
+    @media(max-width:700px){.wrap{padding:14px}.grid{grid-template-columns:repeat(2,1fr)}header{align-items:flex-start;flex-direction:column}.card{padding:15px}}
+  </style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div><h1>Absensi Online</h1><div class="muted">Panel khusus admin / ketua</div></div>
+    <div class="top-actions"><span id="userEmail" class="muted"></span><button id="logoutBtn" class="secondary hidden">Keluar</button></div>
+  </header>
+
+  <section id="setupPanel" class="card hidden">
+    <h2>Hubungkan ke Supabase</h2>
+    <p class="muted">Masukkan URL project dan anon/publishable key dari Supabase. Pengaturan ini tersimpan di browser perangkat ini.</p>
+    <div class="row">
+      <div class="field"><label for="projectUrl">Project URL</label><input id="projectUrl" placeholder="https://xxxx.supabase.co"></div>
+      <div class="field"><label for="anonKey">Publishable key / anon key</label><input id="anonKey" placeholder="sb_publishable_... atau eyJ..."></div>
+      <button id="saveConfigBtn">Simpan koneksi</button>
+    </div>
+    <div class="notice">Jangan pernah memasukkan <b>service_role key</b> ke website. Gunakan hanya publishable/anon key.</div>
+  </section>
+
+  <section id="loginPanel" class="card hidden">
+    <h2>Login Admin</h2>
+    <p class="muted">Gunakan email dan password admin yang dibuat di Supabase Authentication.</p>
+    <div class="row">
+      <div class="field"><label for="email">Email admin</label><input id="email" type="email" autocomplete="username" placeholder="admin@email.com"></div>
+      <div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password" placeholder="Password"></div>
+      <button id="loginBtn">Masuk</button>
+    </div>
+  </section>
+
+  <div id="message" class="notice hidden" role="status"></div>
+
+  <main id="appPanel" class="hidden">
+    <section class="grid">
+      <div class="stat"><span class="muted">Total anggota</span><b id="totalMembers">0</b></div>
+      <div class="stat"><span class="muted">Hadir hari ini</span><b id="countHadir">0</b></div>
+      <div class="stat"><span class="muted">Izin + sakit</span><b id="countExcused">0</b></div>
+      <div class="stat"><span class="muted">Alpa hari ini</span><b id="countAlpa">0</b></div>
+    </section>
+
+    <section class="card">
+      <h2>Tambah Anggota</h2>
+      <div class="row">
+        <div class="field"><label for="memberName">Nama anggota</label><input id="memberName" maxlength="100" placeholder="Masukkan nama anggota"></div>
+        <button id="addMemberBtn">Tambah anggota</button>
+      </div>
+      <p class="muted">Anggota tersimpan di database akun admin ini. Bisa ditambah sampai lebih dari 20 orang.</p>
+    </section>
+
+    <section class="card">
+      <h2>Isi Absensi</h2>
+      <div class="row">
+        <div class="field"><label for="attendanceDate">Tanggal</label><input id="attendanceDate" type="date"></div>
+        <div class="field"><label for="attendanceMember">Pilih anggota</label><select id="attendanceMember"><option value="">Pilih anggota...</option></select></div>
+        <div class="field"><label for="attendanceStatus">Status</label><select id="attendanceStatus"><option>Hadir</option><option>Izin</option><option>Sakit</option><option>Alpa</option></select></div>
+        <div class="field"><label for="attendanceNote">Keterangan (opsional)</label><input id="attendanceNote" maxlength="250" placeholder="Contoh: urusan keluarga"></div>
+        <button id="saveAttendanceBtn">Simpan absensi</button>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <h2 style="margin:0">Daftar Anggota</h2><button id="refreshBtn" class="secondary">Muat ulang</button>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>Nama</th><th>Aksi</th></tr></thead><tbody id="membersBody"></tbody></table></div>
+    </section>
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between;align-items:center">
+        <h2 style="margin:0">Riwayat Absensi</h2>
+        <div class="top-actions"><button id="exportBtn" class="secondary">Unduh CSV</button></div>
+      </div>
+      <div class="row" style="margin:14px 0">
+        <div class="field"><label for="historyDate">Filter tanggal</label><input id="historyDate" type="date"></div>
+        <button id="filterBtn">Tampilkan</button><button id="allHistoryBtn" class="secondary">Semua tanggal</button>
+      </div>
+      <div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Nama</th><th>Status</th><th>Keterangan</th></tr></thead><tbody id="historyBody"></tbody></table></div>
+    </section>
+  </main>
+  <p class="muted small">Absensi Online • Simpan data secara online menggunakan Supabase.</p>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let supabase = null, currentUser = null, members = [], historyRows = [];
+  const today = new Date();
+  const localDate = new Date(today.getTime() - today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+  $('attendanceDate').value = localDate; $('historyDate').value = localDate;
+
+  function msg(text, type='') {
+    $('message').textContent = text; $('message').className = 'notice' + (type ? ' '+type : '');
+    $('message').classList.remove('hidden');
+  }
+  function clearMsg(){ $('message').classList.add('hidden'); }
+  function esc(s){ return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+  function getConfig(){ return {url:localStorage.getItem('absensi_supabase_url'), key:localStorage.getItem('absensi_supabase_key')}; }
+  function showSetup(){ $('setupPanel').classList.remove('hidden'); $('loginPanel').classList.add('hidden'); $('appPanel').classList.add('hidden'); }
+  function showLogin(){ $('setupPanel').classList.add('hidden'); $('loginPanel').classList.remove('hidden'); $('appPanel').classList.add('hidden'); $('logoutBtn').classList.add('hidden'); }
+  function showApp(){ $('setupPanel').classList.add('hidden'); $('loginPanel').classList.add('hidden'); $('appPanel').classList.remove('hidden'); $('logoutBtn').classList.remove('hidden'); $('userEmail').textContent=currentUser?.email || ''; }
+
+  async function init(){
+    const c=getConfig();
+    if(!c.url || !c.key){ showSetup(); return; }
+    try{
+      const client=window.supabase.createClient(c.url,c.key);
+      supabase=client;
+      const {data:{session},error}=await supabase.auth.getSession();
+      if(error) throw error;
+      if(session){ currentUser=session.user; showApp(); await loadAll(); }
+      else showLogin();
+      supabase.auth.onAuthStateChange((_event,session)=>{
+        currentUser=session?.user || null;
+        if(currentUser){ showApp(); setTimeout(loadAll,0); } else showLogin();
+      });
+    }catch(e){ showSetup(); msg('Koneksi gagal: '+e.message,'error'); }
+  }
+
+  $('saveConfigBtn').onclick=async()=>{
+    const url=$('projectUrl').value.trim().replace(/\/$/,'');
+    const key=$('anonKey').value.trim();
+    if(!url.startsWith('https://') || !key){ msg('Isi Project URL dan publishable/anon key dengan benar.','error'); return; }
+    localStorage.setItem('absensi_supabase_url',url); localStorage.setItem('absensi_supabase_key',key);
+    await init();
+  };
+  $('loginBtn').onclick=async()=>{
+    clearMsg(); const email=$('email').value.trim(), password=$('password').value;
+    if(!email || !password){ msg('Email dan password wajib diisi.','error'); return; }
+    $('loginBtn').disabled=true;
+    const {error}=await supabase.auth.signInWithPassword({email,password});
+    $('loginBtn').disabled=false;
+    if(error) msg('Login gagal: '+error.message,'error');
+  };
+  $('logoutBtn').onclick=async()=>{ await supabase.auth.signOut(); };
+  $('addMemberBtn').onclick=async()=>{
+    const name=$('memberName').value.trim(); if(!name){msg('Nama anggota belum diisi.','error');return;}
+    const {error}=await supabase.from('members').insert({owner_id:currentUser.id,name});
+    if(error){msg('Gagal menambah anggota: '+error.message,'error');return;}
+    $('memberName').value=''; msg('Anggota berhasil ditambahkan.','success'); await loadAll();
+  };
+  $('saveAttendanceBtn').onclick=async()=>{
+    const member_id=$('attendanceMember').value, date=$('attendanceDate').value, status=$('attendanceStatus').value, note=$('attendanceNote').value.trim();
+    if(!member_id || !date){msg('Pilih anggota dan tanggal absensi.','error');return;}
+    const {error}=await supabase.from('attendance').upsert(
+      {owner_id:currentUser.id,member_id,date,status,note},
+      {onConflict:'owner_id,member_id,date'}
+    );
+    if(error){msg('Gagal menyimpan absensi: '+error.message,'error');return;}
+    $('attendanceNote').value=''; msg('Absensi berhasil disimpan.','success');
+    await loadHistory($('historyDate').value || localDate); await updateStats();
+  };
+  $('refreshBtn').onclick=loadAll;
+  $('filterBtn').onclick=()=>loadHistory($('historyDate').value);
+  $('allHistoryBtn').onclick=()=>loadHistory('');
+  $('exportBtn').onclick=()=>{
+    if(!historyRows.length){msg('Tidak ada data untuk diekspor.','error');return;}
+    const rows=[['Tanggal','Nama','Status','Keterangan'],...historyRows.map(r=>[r.date,r.members?.name||'',r.status,r.note||''])];
+    const csv=rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');
+    const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rekap-absensi.csv';a.click();URL.revokeObjectURL(a.href);
+  };
+  $('membersBody').onclick=async e=>{
+    const btn=e.target.closest('[data-delete]'); if(!btn)return;
+    if(!confirm('Hapus anggota ini beserta riwayat absensinya?'))return;
+    const {error}=await supabase.from('members').delete().eq('id',btn.dataset.delete);
+    if(error){msg('Gagal menghapus: '+error.message,'error');return;}
+    msg('Anggota dihapus.','success');await loadAll();
+  };
+
+  async function loadAll(){
+    if(!currentUser)return;
+    clearMsg();
+    const {data,error}=await supabase.from('members').select('id,name').order('name');
+    if(error){msg('Gagal memuat anggota: '+error.message,'error');return;}
+    members=data||[];
+    $('totalMembers').textContent=members.length;
+    $('attendanceMember').innerHTML='<option value="">Pilih anggota...</option>'+members.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('');
+    $('membersBody').innerHTML=members.length?members.map(m=>`<tr><td>${esc(m.name)}</td><td><button class="danger small" data-delete="${m.id}">Hapus</button></td></tr>`).join(''):'<tr><td colspan="2" class="muted">Belum ada anggota.</td></tr>';
+    await loadHistory($('historyDate').value || localDate); await updateStats();
+  }
+  async function loadHistory(date){
+    if(!currentUser)return;
+    let q=supabase.from('attendance').select('id,date,status,note,members(name)').order('date',{ascending:false}).order('created_at',{ascending:false}).limit(1000);
+    if(date)q=q.eq('date',date);
+    const {data,error}=await q;
+    if(error){msg('Gagal memuat riwayat: '+error.message,'error');return;}
+    historyRows=data||[];
+    $('historyBody').innerHTML=historyRows.length?historyRows.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.members?.name||'Anggota dihapus')}</td><td><span class="pill">${esc(r.status)}</span></td><td>${esc(r.note||'-')}</td></tr>`).join(''):'<tr><td colspan="4" class="muted">Belum ada catatan absensi.</td></tr>';
+  }
+  async function updateStats(){
+    if(!currentUser)return;
+    const {data,error}=await supabase.from('attendance').select('status').eq('date',localDate);
+    if(error)return;
+    const rows=data||[];
+    $('countHadir').textContent=rows.filter(r=>r.status==='Hadir').length;
+    $('countExcused').textContent=rows.filter(r=>r.status==='Izin'||r.status==='Sakit').length;
+    $('countAlpa').textContent=rows.filter(r=>r.status==='Alpa').length;
+  }
+  init();
+})();
+</script>
+</body>
+</html>
