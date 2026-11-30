@@ -1,59 +1,798 @@
+
 <!doctype html>
-<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#172554"><title>Absensi Online</title>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Checkmet — Absensi Sekolah</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
 <style>
-:root{font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;color:#172033;background:#f4f6fb}*{box-sizing:border-box}body{margin:0}.wrap{max-width:1100px;margin:auto;padding:24px}header{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:20px}h1{font-size:27px;margin:0}h2{font-size:18px;margin:0 0 14px}.muted{color:#667085;font-size:13px}.card{background:#fff;border:1px solid #e5e9f2;border-radius:16px;padding:20px;margin:14px 0;box-shadow:0 4px 18px #1725540a}.grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px}.stat{padding:16px;border-radius:12px;background:#f8fafc}.stat b{display:block;font-size:27px;margin-top:5px}.row{display:flex;gap:10px;align-items:end;flex-wrap:wrap}label{display:block;font-size:13px;font-weight:600;margin:0 0 6px}input,select,button{font:inherit}input,select{width:100%;padding:11px 12px;border:1px solid #d0d5dd;border-radius:9px;background:#fff}.field{flex:1;min-width:160px}button{border:0;border-radius:9px;padding:11px 15px;background:#1d4ed8;color:#fff;font-weight:650;cursor:pointer}button.secondary{background:#e9eefb;color:#1e3a8a}button.danger{background:#fee2e2;color:#991b1b}button:disabled{opacity:.55;cursor:not-allowed}.hidden{display:none!important}.notice{padding:12px 14px;border-radius:10px;background:#eff6ff;color:#1e40af;font-size:14px;margin:12px 0}.error{background:#fef2f2;color:#991b1b}.success{background:#ecfdf3;color:#166534}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid #edf0f5}th{color:#667085;font-size:12px}.table-wrap{overflow-x:auto}.pill{display:inline-block;padding:4px 9px;border-radius:20px;background:#eef2ff;color:#3730a3;font-size:12px}.top-actions{display:flex;gap:8px;flex-wrap:wrap}.small{font-size:12px}.tabs{display:flex;gap:8px;flex-wrap:wrap}.tabs button.active{background:#172554;color:white}.section-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}@media(max-width:700px){.wrap{padding:14px}.grid{grid-template-columns:repeat(2,1fr)}header{align-items:flex-start;flex-direction:column}.card{padding:15px}}
-</style></head><body><div class="wrap">
-<header><div><h1>Absensi Online</h1><div class="muted">Informasi anggota dan kehadiran</div></div><div class="top-actions"><button id="adminToggle" class="secondary">Login Admin</button><button id="logoutBtn" class="secondary hidden">Keluar Admin</button></div></header>
-<div id="message" class="notice hidden" role="status"></div>
-<section id="publicPanel">
- <section class="grid"><div class="stat"><span class="muted">Total anggota</span><b id="pubTotal">0</b></div><div class="stat"><span class="muted">Hadir hari ini</span><b id="pubHadir">0</b></div><div class="stat"><span class="muted">Izin + sakit</span><b id="pubExcused">0</b></div><div class="stat"><span class="muted">Alpa hari ini</span><b id="pubAlpa">0</b></div></section>
- <section class="card"><div class="section-head"><h2>Daftar Anggota</h2><button id="pubRefresh" class="secondary">Muat ulang</button></div><div class="table-wrap"><table><thead><tr><th>No.</th><th>Nama anggota</th></tr></thead><tbody id="pubMembers"></tbody></table></div></section>
- <section class="card"><h2>Riwayat Kehadiran</h2><div class="row" style="margin-bottom:14px"><div class="field"><label for="pubDate">Filter tanggal (kosongkan untuk semua tanggal)</label><input id="pubDate" type="date"></div><button id="pubFilter">Tampilkan</button><button id="pubAll" class="secondary">Semua tanggal</button></div><div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Nama</th><th>Status</th></tr></thead><tbody id="pubHistory"></tbody></table></div><p class="muted small">Halaman ini hanya untuk melihat data. Pengunjung tidak dapat mengubah absensi.</p></section>
+:root{--bg:#070d1c;--side:#142235;--panel:#172538;--panel2:#202e42;--line:#2a3a50;--text:#f4f7fb;--muted:#9aa9bd;--blue:#55b8ed;--green:#83c34c;--red:#e45e52;--orange:#f2a45e;--purple:#8060ef}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:14px Inter,Segoe UI,Arial,sans-serif;min-height:100vh}
+
+.app{display:grid;grid-template-columns:250px minmax(0,1fr);min-height:100vh}
+.sidebar{background:rgba(20,34,53,.97);border-right:1px solid #26364b;padding:25px 17px;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:12px;padding:0 5px 22px;border-bottom:1px solid #344256}
+.brand img{width:45px;height:45px;object-fit:contain;background:#fff;border-radius:10px;padding:4px}
+.brand b{display:block;font-size:19px;letter-spacing:.3px}
+.brand small{display:block;color:#a8b4c4;font-size:10px;letter-spacing:1.2px;margin-top:4px}
+.profile{padding:18px 5px;color:var(--green);font-weight:700;font-size:12px}
+.nav{display:grid;gap:7px;margin-top:8px}
+.nav button{border:0;background:transparent;color:#aab5c4;text-align:left;padding:13px 14px;border-radius:8px;font-size:14px;cursor:pointer}
+.nav button.active,.nav button:hover{background:#2c3b50;color:white}
+.nav span{display:inline-block;width:27px;font-size:16px}
+.side-foot{margin-top:auto;color:#7f8da1;font-size:11px;padding:15px 6px 0}
+.main{min-width:0}
+.topbar{height:70px;background:rgba(20,33,51,.96);border-bottom:1px solid #2b394b;display:flex;align-items:center;justify-content:space-between;padding:0 28px;gap:14px}
+.topbar h2{font-size:23px;margin:0}
+.top-actions{display:flex;align-items:center;gap:10px}
+.search{width:min(260px,30vw);background:#3a4354;border:0;border-radius:24px;color:white;padding:12px 17px;outline:none}
+.pill{background:#303d51;border:0;color:#dbe4ef;border-radius:8px;padding:10px 14px;cursor:pointer}
+.content{padding:25px 26px 40px;max-width:1600px;margin:auto}
+.welcome{display:flex;align-items:center;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-bottom:21px}
+.welcome h1{font-size:29px;margin:0;font-weight:750}
+.welcome p{color:var(--muted);margin:6px 0 0}
+.filters{display:flex;gap:9px}
+.filters select,.field input,.field select,.field textarea{background:#263449;color:#eef4fb;border:1px solid #3a4a60;border-radius:7px;padding:10px 12px;outline:none}
+.stats{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:16px;margin-bottom:19px}
+.stat,.panel{background:rgba(23,37,56,.96);border:1px solid rgba(65,83,107,.38);border-radius:11px}
+.stat{padding:20px;min-height:155px}
+.stat-icon{width:49px;height:49px;border-radius:50%;display:grid;place-items:center;font-size:22px;margin-bottom:18px}
+.stat strong{font-size:27px;display:block}
+.stat small{display:block;color:#a7b2c1;margin-top:7px}
+.green{color:var(--green)}.red{color:var(--red)}.cyan{color:#8bd0d0}.orange{color:var(--orange)}
+.chart-panel{padding:23px 24px;margin-bottom:18px}
+.panel-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:18px}
+.panel h3{font-size:19px;margin:0}
+.chart-wrap{height:300px;position:relative}
+.lower-grid{display:grid;grid-template-columns:1.25fr .75fr;gap:17px}
+.panel-pad{padding:22px}
+.table-wrap{overflow:auto}
+table{width:100%;border-collapse:collapse;min-width:480px}
+th,td{text-align:left;padding:13px 11px;border-bottom:1px solid #2a394d}
+th{font-size:11px;color:#9eacc0;text-transform:uppercase;letter-spacing:.6px}
+td{color:#e0e7f0}
+.status{display:inline-block;padding:5px 9px;border-radius:20px;font-size:11px;font-weight:700;background:#273c51}
+.status.Hadir{color:#9dd96e;background:#233c32}
+.status.Izin,.status.Sakit{color:#f5b66f;background:#463629}
+.status.Alpa{color:#ff8279;background:#492d34}
+.primary,.danger,.soft{border:0;border-radius:7px;padding:10px 14px;cursor:pointer;font-weight:650}
+.primary{background:#2676cf;color:white}
+.danger{background:#63333a;color:#ffb4b4}
+.soft{background:#34445a;color:#e3ebf6}
+.page{display:none}
+.page.active{display:block}
+.form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
+.field label{display:block;color:#aab7c8;margin-bottom:7px;font-size:12px}
+.field input,.field select,.field textarea{width:100%}
+.field textarea{min-height:80px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.empty{color:#9aa9bd;text-align:center;padding:24px}
+.notice{padding:11px 14px;border-radius:8px;margin-bottom:15px;background:#213b57;color:#b9e0ff;display:none}
+.notice.show{display:block}
+.login-box{max-width:430px;margin:50px auto}
+.login-box .field{margin:14px 0}
+.muted{color:var(--muted)}
+.mobile-menu{display:none}
+
+@media(max-width:1050px){
+ .stats{grid-template-columns:repeat(3,1fr)}
+ .lower-grid{grid-template-columns:1fr}
+}
+@media(max-width:720px){
+ .app{grid-template-columns:1fr}
+ .sidebar{position:fixed;z-index:5;left:-260px;top:0;bottom:0;width:250px;transition:.2s}
+ .sidebar.open{left:0}
+ .mobile-menu{display:inline-block}
+ .topbar{padding:0 14px;height:62px}
+ .topbar h2{font-size:18px}
+ .search{display:none}
+ .content{padding:19px 13px}
+ .welcome h1{font-size:23px}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .stat{padding:15px;min-height:135px}
+ .stat strong{font-size:24px}
+ .chart-panel,.panel-pad{padding:16px}
+ .chart-wrap{height:240px}
+ .form-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+
+<body>
+<div class="app">
+
+<aside class="sidebar" id="sidebar">
+ <div class="brand">
+  <img src="./logouin.png" alt="Logo sekolah">
+  <div>
+   <b>Checkmet</b>
+   <small>ATTENDANCE MANAGEMENT</small>
+  </div>
+ </div>
+
+ <div class="profile" id="profileName">Mode Pengunjung</div>
+
+ <nav class="nav" id="nav">
+  <button class="active" data-page="dashboard"><span>▥</span>Dashboard</button>
+  <button data-page="members"><span>♙</span>Anggota</button>
+  <button data-page="reports"><span>▧</span>Laporan</button>
+  <button data-page="attendance"><span>▣</span>Absensi</button>
+  <button data-page="departments"><span>▦</span>Kelompok</button>
+  <button data-page="settings"><span>⚙</span>Pengaturan</button>
+ </nav>
+
+ <div class="side-foot">ABSENSI ONLINE SEKOLAH<br>Data tersimpan di Supabase</div>
+</aside>
+
+<main class="main">
+
+<header class="topbar">
+ <div style="display:flex;align-items:center;gap:12px">
+  <button class="pill mobile-menu" id="menuBtn">☰</button>
+  <h2 id="pageTitle">Dashboard</h2>
+ </div>
+
+ <div class="top-actions">
+  <input class="search" id="searchBox" placeholder="⌕  Cari anggota...">
+  <button class="pill" id="loginToggle">Login Admin</button>
+  <button class="pill" id="logoutBtn" style="display:none">Logout</button>
+ </div>
+</header>
+
+<div class="content">
+<div class="notice" id="notice"></div>
+
+<section class="page active" id="page-dashboard">
+
+ <div class="welcome">
+  <div>
+   <h1 id="welcomeTitle">Welcome, Pengunjung</h1>
+   <p>Ringkasan kehadiran anggota sekolah</p>
+  </div>
+  <div class="filters">
+   <select id="monthFilter">
+    <option value="current">Bulan ini</option>
+    <option value="all">Semua data</option>
+   </select>
+  </div>
+ </div>
+
+ <div class="stats">
+  <div class="stat">
+   <div class="stat-icon" style="background:#285c46;color:#a3e7ae">◉</div>
+   <strong id="statPresent">0</strong>
+   <small>Total Hadir</small>
+  </div>
+  <div class="stat">
+   <div class="stat-icon" style="background:#5a4433;color:#ffc080">◷</div>
+   <strong id="statAbsent">0</strong>
+   <small>Total Izin</small>
+  </div>
+  <div class="stat">
+   <div class="stat-icon" style="background:#44366e;color:#c4b0ff">✚</div>
+   <strong id="statSick">0</strong>
+   <small>Total Sakit</small>
+  </div>
+  <div class="stat">
+   <div class="stat-icon" style="background:#633c3a;color:#ff9a8c">!</div>
+   <strong id="statAlpa">0</strong>
+   <small>Total Alpa</small>
+  </div>
+  <div class="stat">
+   <div class="stat-icon" style="background:#28516d;color:#8edbff">♟</div>
+   <strong id="statMembers">0</strong>
+   <small>Total Anggota</small>
+  </div>
+ </div>
+
+ <div class="panel chart-panel">
+  <div class="panel-head">
+   <h3>Attendance Trends (Monthly)</h3>
+   <span class="muted" id="chartLabel">Tahun berjalan</span>
+  </div>
+  <div class="chart-wrap">
+   <canvas id="attendanceChart"></canvas>
+  </div>
+ </div>
+
+ <div class="lower-grid">
+  <div class="panel panel-pad">
+   <div class="panel-head">
+    <h3>Absensi Terbaru</h3>
+    <button class="soft" data-goto="reports">Lihat semua</button>
+   </div>
+   <div class="table-wrap">
+    <table>
+     <thead><tr><th>Tanggal</th><th>Nama</th><th>Status</th></tr></thead>
+     <tbody id="recentTable"></tbody>
+    </table>
+   </div>
+  </div>
+
+  <div class="panel panel-pad">
+   <div class="panel-head"><h3>Ringkasan Anggota</h3></div>
+   <div id="memberSummary" class="muted">Memuat data...</div>
+  </div>
+ </div>
 </section>
-<section id="loginPanel" class="card hidden"><h2>Login Admin</h2><p class="muted">Masukkan email dan password admin Supabase.</p><div class="row"><div class="field"><label for="email">Email admin</label><input id="email" type="email" autocomplete="username"></div><div class="field"><label for="password">Password</label><input id="password" type="password" autocomplete="current-password"></div><button id="loginBtn">Masuk</button></div></section>
-<main id="adminPanel" class="hidden">
- <div class="notice success">Mode admin aktif. Perubahan data hanya dapat dilakukan setelah login.</div>
- <section class="grid"><div class="stat"><span class="muted">Total anggota</span><b id="totalMembers">0</b></div><div class="stat"><span class="muted">Hadir hari ini</span><b id="countHadir">0</b></div><div class="stat"><span class="muted">Izin + sakit</span><b id="countExcused">0</b></div><div class="stat"><span class="muted">Alpa hari ini</span><b id="countAlpa">0</b></div></section>
- <section class="card"><h2>Tambah Anggota</h2><div class="row"><div class="field"><label for="memberName">Nama anggota</label><input id="memberName" maxlength="100" placeholder="Masukkan nama anggota"></div><button id="addMemberBtn">Tambah anggota</button></div></section>
- <section class="card"><h2>Isi Absensi</h2><div class="row"><div class="field"><label for="attendanceDate">Tanggal</label><input id="attendanceDate" type="date"></div><div class="field"><label for="attendanceMember">Pilih anggota</label><select id="attendanceMember"><option value="">Pilih anggota...</option></select></div><div class="field"><label for="attendanceStatus">Status</label><select id="attendanceStatus"><option>Hadir</option><option>Izin</option><option>Sakit</option><option>Alpa</option></select></div><div class="field"><label for="attendanceNote">Keterangan (opsional)</label><input id="attendanceNote" maxlength="250" placeholder="Keterangan"></div><button id="saveAttendanceBtn">Simpan absensi</button></div></section>
- <section class="card"><div class="section-head"><h2>Kelola Anggota</h2><button id="adminRefresh" class="secondary">Muat ulang</button></div><div class="table-wrap"><table><thead><tr><th>Nama</th><th>Aksi</th></tr></thead><tbody id="membersBody"></tbody></table></div></section>
- <section class="card"><div class="section-head"><h2>Riwayat Absensi Admin</h2><button id="exportBtn" class="secondary">Unduh CSV</button></div><div class="row" style="margin:14px 0"><div class="field"><label for="historyDate">Filter tanggal</label><input id="historyDate" type="date"></div><button id="filterBtn">Tampilkan</button><button id="allHistoryBtn" class="secondary">Semua tanggal</button></div><div class="table-wrap"><table><thead><tr><th>Tanggal</th><th>Nama</th><th>Status</th><th>Keterangan</th></tr></thead><tbody id="historyBody"></tbody></table></div></section>
-</main><p class="muted small">Absensi Online • Data tersimpan secara online menggunakan Supabase.</p></div>
+
+<section class="page" id="page-members">
+ <div class="panel panel-pad">
+  <div class="panel-head">
+   <h3>Daftar Anggota</h3>
+   <span class="muted" id="memberCount"></span>
+  </div>
+
+  <div id="addMemberArea" style="display:none;margin-bottom:18px">
+   <div class="form-grid">
+    <div class="field">
+     <label>Nama anggota baru</label>
+     <input id="newMemberName" placeholder="Masukkan nama">
+    </div>
+   </div>
+   <div class="actions">
+    <button class="primary" id="addMemberBtn">+ Tambah Anggota</button>
+   </div>
+  </div>
+
+  <div class="table-wrap">
+   <table>
+    <thead>
+     <tr>
+      <th>No</th>
+      <th>Nama Anggota</th>
+      <th id="memberActionHead" style="display:none">Aksi</th>
+     </tr>
+    </thead>
+    <tbody id="membersTable"></tbody>
+   </table>
+  </div>
+ </div>
+</section>
+
+<section class="page" id="page-reports">
+ <div class="panel panel-pad">
+  <div class="panel-head">
+   <h3>Laporan Kehadiran</h3>
+   <button class="primary" id="exportBtn" style="display:none">Unduh CSV</button>
+  </div>
+
+  <div class="form-grid">
+   <div class="field">
+    <label>Filter tanggal</label>
+    <input type="date" id="reportDate">
+   </div>
+   <div class="field">
+    <label>Filter status</label>
+    <select id="reportStatus">
+     <option value="">Semua status</option>
+     <option>Hadir</option>
+     <option>Izin</option>
+     <option>Sakit</option>
+     <option>Alpa</option>
+    </select>
+   </div>
+  </div>
+
+  <div class="actions">
+   <button class="soft" id="resetReport">Reset filter</button>
+  </div>
+
+  <div class="table-wrap" style="margin-top:15px">
+   <table>
+    <thead>
+     <tr><th>Tanggal</th><th>Nama</th><th>Status</th><th>Keterangan</th></tr>
+    </thead>
+    <tbody id="reportTable"></tbody>
+   </table>
+  </div>
+ </div>
+</section>
+
+<section class="page" id="page-attendance">
+ <div class="panel panel-pad">
+  <h3>Input Absensi</h3>
+  <p class="muted" id="attendanceReadOnly">Halaman input hanya tersedia untuk admin.</p>
+
+  <div id="attendanceForm" style="display:none;margin-top:18px">
+   <div class="form-grid">
+    <div class="field">
+     <label>Tanggal</label>
+     <input type="date" id="attDate">
+    </div>
+    <div class="field">
+     <label>Nama anggota</label>
+     <select id="attMember"></select>
+    </div>
+    <div class="field">
+     <label>Status kehadiran</label>
+     <select id="attStatus">
+      <option>Hadir</option>
+      <option>Izin</option>
+      <option>Sakit</option>
+      <option>Alpa</option>
+     </select>
+    </div>
+    <div class="field">
+     <label>Keterangan</label>
+     <input id="attNote" placeholder="Keterangan (opsional)">
+    </div>
+   </div>
+
+   <div class="actions">
+    <button class="primary" id="saveAttBtn">Simpan Absensi</button>
+   </div>
+  </div>
+ </div>
+</section>
+
+<section class="page" id="page-departments">
+ <div class="panel panel-pad">
+  <h3>Kelompok / Kelas</h3>
+  <p class="muted" style="margin-top:12px">
+   Menu ini bisa digunakan untuk pengembangan pengelompokan anggota berdasarkan kelas atau divisi.
+  </p>
+ </div>
+</section>
+
+<section class="page" id="page-settings">
+ <div class="panel panel-pad">
+  <h3>Pengaturan</h3>
+  <p class="muted" style="margin:12px 0">
+   Logo sekolah ditampilkan di samping nama Checkmet.
+  </p>
+  <p class="muted">
+   Ganti file <b>logouin.png</b> dengan logo sekolah milik lu. Letakkan di folder yang sama dengan index.html.
+  </p>
+  <div class="actions">
+   <button class="primary" id="loginSettings">Login Administrator</button>
+   <button class="danger" id="logoutSettings" style="display:none">Keluar dari akun</button>
+  </div>
+ </div>
+</section>
+
+<section class="page" id="page-login">
+ <div class="panel panel-pad login-box">
+  <h3>Login Administrator</h3>
+  <p class="muted" style="margin-top:7px">Masuk untuk mengelola data absensi.</p>
+
+  <div class="field">
+   <label>Email admin</label>
+   <input id="email" type="email" placeholder="Email">
+  </div>
+
+  <div class="field">
+   <label>Password</label>
+   <input id="password" type="password" placeholder="Password">
+  </div>
+
+  <button class="primary" id="loginBtn" style="width:100%;margin-top:8px">Masuk</button>
+ </div>
+</section>
+
+</div>
+</main>
+</div>
+
 <script>
-(()=>{
- const SUPABASE_URL='https://apsbuqulcvfnsobducst.supabase.co';
- const SUPABASE_KEY='sb_publishable_Hm2JAMbKogMJBMxTZiWQJg_uTjRetIZ';
- const $=id=>document.getElementById(id); const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
- let currentUser=null,members=[],historyRows=[];
- const now=new Date(),today=new Date(now.getTime()-now.getTimezoneOffset()*60000).toISOString().slice(0,10);
- $('attendanceDate').value=today;$('historyDate').value=today;$('pubDate').value=today;
- function esc(s){return String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
- function msg(t,type=''){ $('message').textContent=t;$('message').className='notice '+type;$('message').classList.remove('hidden'); }
- function clearMsg(){ $('message').classList.add('hidden'); }
- function setAdmin(on){$('adminPanel').classList.toggle('hidden',!on);$('loginPanel').classList.add('hidden');$('publicPanel').classList.remove('hidden');$('adminToggle').classList.toggle('hidden',on);$('logoutBtn').classList.toggle('hidden',!on);}
- async function publicLoad(){
-   $('pubMembers').innerHTML='<tr><td colspan="2">Memuat...</td></tr>';$('pubHistory').innerHTML='<tr><td colspan="3">Memuat...</td></tr>';
-   const [mr,ar]=await Promise.all([db.from('members').select('id,name').order('name'),db.from('attendance').select('id,member_id,date,status').order('date',{ascending:false}).limit(2000)]);
-   if(mr.error||ar.error){msg('Gagal memuat data publik: '+(mr.error||ar.error).message,'error');$('pubMembers').innerHTML='<tr><td colspan="2">Data belum dapat dimuat.</td></tr>';return;}
-   const ms=mr.data||[], ats=ar.data||[], nameById=new Map(ms.map(m=>[String(m.id),m.name]));$('pubTotal').textContent=ms.length;
-   $('pubMembers').innerHTML=ms.length?ms.map((m,i)=>`<tr><td>${i+1}</td><td>${esc(m.name)}</td></tr>`).join(''):'<tr><td colspan="2" class="muted">Belum ada anggota.</td></tr>';
-   const day=ats.filter(a=>a.date===today);$('pubHadir').textContent=day.filter(a=>a.status==='Hadir').length;$('pubExcused').textContent=day.filter(a=>a.status==='Izin'||a.status==='Sakit').length;$('pubAlpa').textContent=day.filter(a=>a.status==='Alpa').length;
-   window.publicRows=ats.map(a=>({...a,name:nameById.get(String(a.member_id))||'Anggota tidak ditemukan'}));renderPublicHistory($('pubDate').value);
+const SUPABASE_URL='https://apsbuqulcvfnsobducst.supabase.co';
+const SUPABASE_KEY='sb_publishable_Hm2JAMbKogMJBMxTZiWQJg_uTjRetIZ';
+const db=window.supabase.createClient(SUPABASE_URL,SUPABASE_KEY);
+
+let user=null,members=[],attendance=[],chart=null;
+const $=id=>document.getElementById(id);
+
+const today=new Date();
+const todayStr=new Date(today.getTime()-today.getTimezoneOffset()*60000).toISOString().slice(0,10);
+$('attDate').value=todayStr;
+
+function notify(msg,error=false){
+ const n=$('notice');
+ n.textContent=msg;
+ n.style.background=error?'#542e35':'#213b57';
+ n.style.color=error?'#ffc0c0':'#b9e0ff';
+ n.classList.add('show');
+ setTimeout(()=>n.classList.remove('show'),5000);
+}
+
+function esc(v){
+ return String(v??'').replace(/[&<>"']/g,c=>({
+  '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'
+ }[c]));
+}
+
+function showPage(name){
+ document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+ $('page-'+name).classList.add('active');
+
+ document.querySelectorAll('#nav button').forEach(b=>
+  b.classList.toggle('active',b.dataset.page===name)
+ );
+
+ $('pageTitle').textContent={
+  dashboard:'Dashboard',
+  members:'Anggota',
+  reports:'Laporan Kehadiran',
+  attendance:'Absensi',
+  departments:'Kelompok',
+  settings:'Pengaturan',
+  login:'Login Admin'
+ }[name]||name;
+
+ $('sidebar').classList.remove('open');
+}
+
+document.querySelectorAll('#nav button').forEach(b=>
+ b.onclick=()=>showPage(b.dataset.page)
+);
+
+document.querySelectorAll('[data-goto]').forEach(b=>
+ b.onclick=()=>showPage(b.dataset.goto)
+);
+
+$('menuBtn').onclick=()=>$('sidebar').classList.toggle('open');
+$('loginToggle').onclick=()=>showPage('login');
+$('loginSettings').onclick=()=>showPage('login');
+
+function setAdmin(){
+ const yes=!!user;
+
+ $('profileName').textContent=yes?(user.email||'Administrator'):'Mode Pengunjung';
+ $('welcomeTitle').textContent=yes?'Welcome, Admin User':'Welcome, Pengunjung';
+
+ $('loginToggle').style.display=yes?'none':'inline-block';
+ $('logoutBtn').style.display=yes?'inline-block':'none';
+
+ $('addMemberArea').style.display=yes?'block':'none';
+ $('memberActionHead').style.display=yes?'table-cell':'none';
+
+ $('attendanceForm').style.display=yes?'block':'none';
+ $('attendanceReadOnly').style.display=yes?'none':'block';
+
+ $('exportBtn').style.display=yes?'inline-block':'none';
+ $('logoutSettings').style.display=yes?'inline-block':'none';
+}
+
+$('loginBtn').onclick=async()=>{
+ const email=$('email').value.trim();
+ const password=$('password').value;
+
+ if(!email||!password)
+  return notify('Email dan password wajib diisi.',true);
+
+ const {error}=await db.auth.signInWithPassword({email,password});
+
+ if(error)
+  notify('Login gagal: '+error.message,true);
+ else{
+  showPage('dashboard');
+  notify('Login berhasil.');
  }
- function renderPublicHistory(date){const rows=(window.publicRows||[]).filter(r=>!date||r.date===date);$('pubHistory').innerHTML=rows.length?rows.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.name)}</td><td><span class="pill">${esc(r.status)}</span></td></tr>`).join(''):'<tr><td colspan="3" class="muted">Belum ada catatan absensi.</td></tr>';}
- $('pubRefresh').onclick=publicLoad;$('pubFilter').onclick=()=>renderPublicHistory($('pubDate').value);$('pubAll').onclick=()=>{$('pubDate').value='';renderPublicHistory('');};
- $('adminToggle').onclick=()=>{$('loginPanel').classList.remove('hidden');$('email').focus();};
- $('loginBtn').onclick=async()=>{clearMsg();const email=$('email').value.trim(),password=$('password').value;if(!email||!password){msg('Email dan password wajib diisi.','error');return;}$('loginBtn').disabled=true;const {error}=await db.auth.signInWithPassword({email,password});$('loginBtn').disabled=false;if(error)msg('Login gagal: '+error.message,'error');};
- $('logoutBtn').onclick=async()=>{await db.auth.signOut();};
- $('addMemberBtn').onclick=async()=>{const name=$('memberName').value.trim();if(!name){msg('Nama anggota belum diisi.','error');return;}const {error}=await db.from('members').insert({owner_id:currentUser.id,name});if(error){msg('Gagal menambah anggota: '+error.message,'error');return;}$('memberName').value='';msg('Anggota berhasil ditambahkan.','success');await adminLoad();await publicLoad();};
- $('saveAttendanceBtn').onclick=async()=>{const member_id=$('attendanceMember').value,date=$('attendanceDate').value,status=$('attendanceStatus').value,note=$('attendanceNote').value.trim();if(!member_id||!date){msg('Pilih anggota dan tanggal absensi.','error');return;}const {error}=await db.from('attendance').upsert({owner_id:currentUser.id,member_id,date,status,note},{onConflict:'owner_id,member_id,date'});if(error){msg('Gagal menyimpan absensi: '+error.message,'error');return;}$('attendanceNote').value='';msg('Absensi berhasil disimpan.','success');await adminLoad();await publicLoad();};
- $('adminRefresh').onclick=adminLoad;$('filterBtn').onclick=()=>loadAdminHistory($('historyDate').value);$('allHistoryBtn').onclick=()=>loadAdminHistory('');
- $('membersBody').onclick=async e=>{const b=e.target.closest('[data-delete]');if(!b)return;if(!confirm('Hapus anggota ini beserta riwayat absensinya?'))return;const {error}=await db.from('members').delete().eq('id',b.dataset.delete);if(error){msg('Gagal menghapus: '+error.message,'error');return;}msg('Anggota dihapus.','success');await adminLoad();await publicLoad();};
- $('exportBtn').onclick=()=>{if(!historyRows.length){msg('Tidak ada data untuk diekspor.','error');return;}const rows=[['Tanggal','Nama','Status','Keterangan'],...historyRows.map(r=>[r.date,r.members?.name||'',r.status,r.note||''])];const csv=rows.map(row=>row.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\r\n');const blob=new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8;'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='rekap-absensi.csv';a.click();URL.revokeObjectURL(a.href);};
- async function adminLoad(){if(!currentUser)return;const {data,error}=await db.from('members').select('id,name').order('name');if(error){msg('Gagal memuat anggota admin: '+error.message,'error');return;}members=data||[];$('totalMembers').textContent=members.length;$('attendanceMember').innerHTML='<option value="">Pilih anggota...</option>'+members.map(m=>`<option value="${m.id}">${esc(m.name)}</option>`).join('');$('membersBody').innerHTML=members.length?members.map(m=>`<tr><td>${esc(m.name)}</td><td><button class="danger small" data-delete="${m.id}">Hapus</button></td></tr>`).join(''):'<tr><td colspan="2" class="muted">Belum ada anggota.</td></tr>';await loadAdminHistory($('historyDate').value||today);const {data:st}=await db.from('attendance').select('status').eq('date',today);const a=st||[];$('countHadir').textContent=a.filter(x=>x.status==='Hadir').length;$('countExcused').textContent=a.filter(x=>x.status==='Izin'||x.status==='Sakit').length;$('countAlpa').textContent=a.filter(x=>x.status==='Alpa').length;}
- async function loadAdminHistory(date){if(!currentUser)return;let q=db.from('attendance').select('id,date,status,note,members(name),created_at').order('date',{ascending:false}).order('created_at',{ascending:false}).limit(1000);if(date)q=q.eq('date',date);const {data,error}=await q;if(error){msg('Gagal memuat riwayat admin: '+error.message,'error');return;}historyRows=data||[];$('historyBody').innerHTML=historyRows.length?historyRows.map(r=>`<tr><td>${esc(r.date)}</td><td>${esc(r.members?.name||'Anggota dihapus')}</td><td><span class="pill">${esc(r.status)}</span></td><td>${esc(r.note||'-')}</td></tr>`).join(''):'<tr><td colspan="4" class="muted">Belum ada catatan absensi.</td></tr>';}
- db.auth.onAuthStateChange((_event,session)=>{currentUser=session?.user||null;setAdmin(!!currentUser);if(currentUser){msg('Login admin berhasil.','success');setTimeout(adminLoad,0);}else{$('password').value='';}});
- (async()=>{await publicLoad();const {data:{session},error}=await db.auth.getSession();if(error)msg('Gagal memeriksa sesi admin: '+error.message,'error');if(session){currentUser=session.user;setAdmin(true);await adminLoad();}})();
-})();
-</script></body></html>
+};
+
+async function logout(){
+ await db.auth.signOut();
+ notify('Berhasil keluar.');
+}
+
+$('logoutBtn').onclick=logout;
+$('logoutSettings').onclick=logout;
+
+db.auth.onAuthStateChange((event,session)=>{
+ user=session?.user||null;
+ setAdmin();
+ setTimeout(loadAll,0);
+});
+
+async function loadMembers(){
+ const {data,error}=await db
+  .from('members')
+  .select('id,name')
+  .order('name');
+
+ if(error){
+  notify('Gagal memuat anggota: '+error.message,true);
+  return;
+ }
+
+ members=data||[];
+
+ $('statMembers').textContent=members.length;
+ $('memberCount').textContent=members.length+' anggota';
+
+ $('membersTable').innerHTML=members.length
+  ?members.map((m,i)=>`
+   <tr>
+    <td>${i+1}</td>
+    <td>${esc(m.name)}</td>
+    ${user?`<td><button class="danger" data-del="${m.id}">Hapus</button></td>`:''}
+   </tr>
+  `).join('')
+  :'<tr><td colspan="3" class="empty">Belum ada anggota.</td></tr>';
+
+ $('attMember').innerHTML=
+  '<option value="">Pilih anggota</option>'+
+  members.map(m=>`
+   <option value="${m.id}">${esc(m.name)}</option>
+  `).join('');
+
+ $('memberSummary').innerHTML=members.length
+  ?members.slice(0,8).map(m=>`
+   <p style="padding:9px 0;border-bottom:1px solid #2a394d">
+    ♙ &nbsp;${esc(m.name)}
+   </p>
+  `).join('')
+  :'Belum ada anggota.';
+}
+
+async function loadAttendance(){
+ let q=db
+  .from('attendance')
+  .select(user?'id,date,status,member_id,note':'id,date,status,member_id')
+  .order('date',{ascending:false})
+  .limit(2000);
+
+ const {data,error}=await q;
+
+ if(error){
+  notify('Gagal memuat absensi: '+error.message,true);
+  return;
+ }
+
+ attendance=data||[];
+ renderAll();
+}
+
+function nameOf(id){
+ return members.find(m=>String(m.id)===String(id))?.name||'Anggota';
+}
+
+function renderAll(){
+ const month=$('monthFilter').value;
+ const monthKey=todayStr.slice(0,7);
+
+ const data=attendance.filter(r=>
+  month==='all'||String(r.date).startsWith(monthKey)
+ );
+
+ const count=s=>data.filter(r=>r.status===s).length;
+
+ $('statPresent').textContent=count('Hadir');
+ $('statAbsent').textContent=count('Izin');
+ $('statSick').textContent=count('Sakit');
+ $('statAlpa').textContent=count('Alpa');
+
+ $('recentTable').innerHTML=attendance.slice(0,7).map(r=>`
+  <tr>
+   <td>${esc(r.date)}</td>
+   <td>${esc(nameOf(r.member_id))}</td>
+   <td><span class="status ${esc(r.status)}">${esc(r.status)}</span></td>
+  </tr>
+ `).join('')||'<tr><td colspan="3" class="empty">Belum ada data.</td></tr>';
+
+ renderReports();
+ drawChart(data);
+}
+
+function renderReports(){
+ const date=$('reportDate').value;
+ const status=$('reportStatus').value;
+
+ const rows=attendance.filter(r=>
+  (!date||r.date===date)&&(!status||r.status===status)
+ );
+
+ $('reportTable').innerHTML=rows.map(r=>`
+  <tr>
+   <td>${esc(r.date)}</td>
+   <td>${esc(nameOf(r.member_id))}</td>
+   <td><span class="status ${esc(r.status)}">${esc(r.status)}</span></td>
+   <td>${user?esc(r.note||'-'):'-'}</td>
+  </tr>
+ `).join('')||'<tr><td colspan="4" class="empty">Tidak ada data yang cocok.</td></tr>';
+}
+
+function drawChart(data){
+ const labels=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+
+ const present=Array(12).fill(0);
+ const absent=Array(12).fill(0);
+
+ data.forEach(r=>{
+  const m=Number(String(r.date).slice(5,7))-1;
+
+  if(m>=0&&m<12){
+   if(r.status==='Hadir')present[m]++;
+   else if(['Izin','Sakit','Alpa'].includes(r.status))absent[m]++;
+  }
+ });
+
+ const ctx=$('attendanceChart');
+
+ if(chart)chart.destroy();
+
+ chart=new Chart(ctx,{
+  type:'line',
+  data:{
+   labels,
+   datasets:[
+    {
+     label:'Hadir',
+     data:present,
+     borderColor:'#8acb65',
+     backgroundColor:'rgba(138,203,101,.12)',
+     fill:true,
+     tension:.35,
+     pointRadius:3
+    },
+    {
+     label:'Tidak hadir',
+     data:absent,
+     borderColor:'#8bd0d0',
+     backgroundColor:'rgba(139,208,208,.10)',
+     fill:true,
+     tension:.35,
+     pointRadius:3
+    }
+   ]
+  },
+  options:{
+   responsive:true,
+   maintainAspectRatio:false,
+   plugins:{
+    legend:{
+     labels:{
+      color:'#b6c3d3',
+      usePointStyle:true
+     }
+    }
+   },
+   scales:{
+    x:{
+     ticks:{color:'#9aa9bd'},
+     grid:{color:'rgba(145,164,190,.13)'}
+    },
+    y:{
+     beginAtZero:true,
+     ticks:{color:'#9aa9bd',precision:0},
+     grid:{color:'rgba(145,164,190,.13)'}
+    }
+   }
+  }
+ });
+}
+
+async function loadAll(){
+ await loadMembers();
+ await loadAttendance();
+}
+
+$('addMemberBtn').onclick=async()=>{
+ const name=$('newMemberName').value.trim();
+
+ if(!name)
+  return notify('Isi nama anggota dulu.',true);
+
+ const {error}=await db.from('members').insert({
+  owner_id:user.id,
+  name
+ });
+
+ if(error)
+  return notify('Gagal tambah anggota: '+error.message,true);
+
+ $('newMemberName').value='';
+ notify('Anggota berhasil ditambahkan.');
+ loadAll();
+};
+
+$('membersTable').onclick=async e=>{
+ const b=e.target.closest('[data-del]');
+
+ if(!b)return;
+
+ if(!confirm('Hapus anggota ini?'))return;
+
+ const {error}=await db
+  .from('members')
+  .delete()
+  .eq('id',b.dataset.del);
+
+ if(error)
+  return notify('Gagal menghapus: '+error.message,true);
+
+ notify('Anggota dihapus.');
+ loadAll();
+};
+
+$('saveAttBtn').onclick=async()=>{
+ const member_id=$('attMember').value;
+ const date=$('attDate').value;
+ const status=$('attStatus').value;
+ const note=$('attNote').value.trim();
+
+ if(!member_id||!date)
+  return notify('Pilih tanggal dan anggota.',true);
+
+ const {error}=await db.from('attendance').upsert({
+  owner_id:user.id,
+  member_id:Number(member_id),
+  date,
+  status,
+  note
+ },{
+  onConflict:'owner_id,member_id,date'
+ });
+
+ if(error)
+  return notify('Gagal simpan absensi: '+error.message,true);
+
+ $('attNote').value='';
+ notify('Absensi berhasil disimpan.');
+ loadAll();
+};
+
+$('monthFilter').onchange=renderAll;
+$('reportDate').onchange=renderReports;
+$('reportStatus').onchange=renderReports;
+
+$('resetReport').onclick=()=>{
+ $('reportDate').value='';
+ $('reportStatus').value='';
+ renderReports();
+};
+
+$('searchBox').oninput=()=>{
+ const q=$('searchBox').value.toLowerCase();
+
+ document.querySelectorAll('#membersTable tr').forEach(tr=>
+  tr.style.display=tr.textContent.toLowerCase().includes(q)?'':'none'
+ );
+};
+
+$('exportBtn').onclick=()=>{
+ if(!user)return;
+
+ const rows=[
+  ['Tanggal','Nama','Status','Keterangan'],
+  ...attendance.map(r=>[
+   r.date,
+   nameOf(r.member_id),
+   r.status,
+   r.note||''
+  ])
+ ];
+
+ const csv='\ufeff'+rows.map(row=>
+  row.map(v=>'"'+String(v??'').replace(/"/g,'""')+'"').join(',')
+ ).join('\r\n');
+
+ const a=document.createElement('a');
+ const url=URL.createObjectURL(
+  new Blob([csv],{type:'text/csv;charset=utf-8'})
+ );
+
+ a.href=url;
+ a.download='laporan-absensi.csv';
+ a.click();
+
+ URL.revokeObjectURL(url);
+};
+
+async function init(){
+ const {data}=await db.auth.getSession();
+
+ user=data.session?.user||null;
+
+ setAdmin();
+ await loadAll();
+}
+
+init();
+</script>
+</body>
+</html>
